@@ -1,0 +1,38 @@
+:81 {
+	# Security headers (defense in depth on top of Next.js middleware).
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# HSTS only makes sense behind HTTPS; harmless on :81 but enforced
+		# when Caddy terminates TLS in production.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+
+	# Fixed, explicit reverse proxy to the WebSocket demo (port 3003).
+	# The previous wildcard `?XTransformPort=<any>` allowed any visitor to reach
+	# arbitrary internal services (SSRF / internal port scanning). It has been
+	# removed in favor of a hard-coded target.
+	@websocket {
+		path /
+		query XTransformPort=3003
+	}
+	handle @websocket {
+		reverse_proxy localhost:3003 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		reverse_proxy localhost:3000 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}
